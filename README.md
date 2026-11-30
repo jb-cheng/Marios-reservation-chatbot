@@ -31,8 +31,13 @@ Once all required information has been collected, the application displays a res
 <img src="assets/providers.png" alt="Optional API providers: Cohere for the language model, Groq as fallback and guardrails, ElevenLabs for speech, and Mailgun for email." width="100%">
 
 </div>
+The application uses:
+- Cohere for the language model
+- Groq as guardrails, or fallback language model
+- ElevenLabs for speech
+- Mailgun for email
 
-The application runs without any of these credentials, using a deterministic provider that returns predefined responses. Adding a key enables the corresponding capability, and each one has a fallback: language model requests move to the next configured provider, speech falls back to Edge TTS and then to the browser, and email is written to local `.eml` files. Keys are set in `.env` at the repository root, as described in [Configure API Keys](#2-configure-api-keys-optional).
+The application runs without any of these credentials, using a deterministic provider that returns predefined responses. This is NOT recommended. Adding a key enables the corresponding capability, and each one has a fallback: language model requests move to the next configured provider, speech falls back to Edge TTS and then to the browser, and email is written to local `.eml` files. Keys are set in `.env` at the repository root, as described in [Configure API Keys](#2-configure-api-keys-optional).
 
 ## Getting Started
 
@@ -53,7 +58,7 @@ git clone https://github.com/jb-cheng/Marios-reservation-chatbot.git
 cd Marios-reservation-chatbot
 ```
 
-### 2. Configure API Keys (Optional)
+### 2. Configure API Keys (Optional, Recommended)
 
 The application can run without external API keys. To use an external language model provider, copy `.env.example` to `.env` in the repository root and configure the required environment variables before starting the server. Available settings and their descriptions are documented in the example file.
 
