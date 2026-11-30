@@ -6,12 +6,12 @@
 
 **A conversational restaurant reservation system with staff approval and real-time availability checks.**
 
-[![Python](https://img.shields.io/badge/Python-3.11+-242d27?style=flat-square&logo=python&logoColor=white)](backend/requirements.txt)
-[![Node](https://img.shields.io/badge/Node-22.18+-242d27?style=flat-square&logo=nodedotjs&logoColor=white)](frontend/package.json)
+[![Python](https://img.shields.io/badge/Python-3.14-242d27?style=flat-square&logo=python&logoColor=white)](backend/Dockerfile)
+[![Node](https://img.shields.io/badge/Node-24-242d27?style=flat-square&logo=nodedotjs&logoColor=white)](frontend/Dockerfile)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-b99a61?style=flat-square&logo=fastapi&logoColor=white)](backend/app/main.py)
 [![React](https://img.shields.io/badge/React-19-b99a61?style=flat-square&logo=react&logoColor=white)](frontend/src/pages/ChatPage.tsx)
 [![Tests](https://img.shields.io/badge/tests-267_passing-b99a61?style=flat-square)](#testing)
-[![Keys](https://img.shields.io/badge/API_keys-optional-242d27?style=flat-square)](#4-configure-api-keys-optional)
+[![Keys](https://img.shields.io/badge/API_keys-optional-242d27?style=flat-square)](#2-configure-api-keys-optional)
 
 [Overview](#overview) · [Getting started](#getting-started) · [Preview](#preview) · [Features](#features) · [Architecture](#architecture) · [Testing](#testing) · [Status](#status)
 
@@ -32,7 +32,7 @@ Once all required information has been collected, the application displays a res
 
 </div>
 
-The application runs without any of these credentials, using a deterministic provider that returns predefined responses. Adding a key enables the corresponding capability, and each one has a fallback: language model requests move to the next configured provider, speech falls back to Edge TTS and then to the browser, and email is written to local `.eml` files. Keys are set in `.env` at the repository root, as described in [Configure API Keys](#4-configure-api-keys-optional).
+The application runs without any of these credentials, using a deterministic provider that returns predefined responses. Adding a key enables the corresponding capability, and each one has a fallback: language model requests move to the next configured provider, speech falls back to Edge TTS and then to the browser, and email is written to local `.eml` files. Keys are set in `.env` at the repository root, as described in [Configure API Keys](#2-configure-api-keys-optional).
 
 ## Getting Started
 
@@ -40,9 +40,9 @@ The application runs without any of these credentials, using a deterministic pro
 
 | Requirement | Version | Purpose |
 | --- | --- | --- |
-| Node | 22.18 or newer | Required to run the frontend tests directly through Node's built-in TypeScript type stripping. |
-| Python | 3.11 or newer | Required for the backend and its dependencies. |
-| Git Bash | Recent version | Required to run `dev.sh` on Windows. macOS and Linux can use their default shell. |
+| Docker Desktop | Recent version | Runs the backend and frontend containers. Docker Engine with the Compose plugin is equivalent on macOS and Linux. |
+
+Python and Node are provided by the container images, so neither needs to be installed on the host.
 
 An API key is not required to run the application. Without external provider credentials, the application uses a deterministic provider that returns predefined responses.
 
@@ -53,25 +53,7 @@ git clone https://github.com/jb-cheng/Marios-reservation-chatbot.git
 cd Marios-reservation-chatbot
 ```
 
-### 2. Install the Backend Dependencies
-
-```bash
-cd backend
-python -m venv .venv
-.venv/Scripts/python.exe -m pip install -r requirements.txt   # Windows
-# .venv/bin/pip install -r requirements.txt                   # macOS and Linux
-cd ..
-```
-
-### 3. Install the Frontend Dependencies
-
-```bash
-cd frontend
-npm install
-cd ..
-```
-
-### 4. Configure API Keys (Optional)
+### 2. Configure API Keys (Optional)
 
 The application can run without external API keys. To use an external language model provider, copy `.env.example` to `.env` in the repository root and configure the required environment variables before starting the server. Available settings and their descriptions are documented in the example file.
 
@@ -79,7 +61,7 @@ The application can run without external API keys. To use an external language m
 cp .env.example .env
 ```
 
-The backend reads `.env` from the repository root regardless of which directory the server is started from. Relative paths inside it, such as `DATABASE_PATH`, are also resolved against the repository root.
+Compose passes `.env` to the backend container. Relative paths inside it, such as `DATABASE_PATH`, are resolved against the repository root, so the database and outbox are written to files on the host. The file is optional; without it the application starts on the deterministic provider.
 
 Example .env file:
 
@@ -108,42 +90,42 @@ Voice functionality is accessible through the Voice tab or by opening the applic
 
 `MAILGUN_API_KEY` can be left empty during development. In this configuration, the receipt and rejection emails are saved as `.eml` files in `backend/outbox/` rather than being sent to an external email address.
 
-### 5. Run the Application
+### 3. Run the Application
 
 From the repository root, run:
 
 ```bash
-./dev.sh
+docker compose up
 ```
 
-The backend API runs on port `8000`, and the frontend development server runs on port `5173`. Both processes can be stopped with `Ctrl+C`.
+The first run builds the two images, which installs the Python and Node dependencies. Subsequent runs reuse them.
+
+The backend API runs on port `8000`, and the frontend development server runs on port `5173`. Both containers can be stopped with `Ctrl+C`.
 
 The following routes are available:
 
 - `http://localhost:5173/` for the reservation interface.
 - `http://localhost:5173/admin` for the staff queue.
 
-The SQLite database and email outbox directory are created automatically when first required.
+The SQLite database and email outbox directory are created automatically when first required, and are written to `backend/` on the host.
 
-Alternatively, the backend and frontend can be started in separate terminals:
+Frontend changes appear in the browser on save. The backend must be restarted after modifying its source files or changing `.env`:
 
 ```bash
-cd backend && .venv/Scripts/python.exe -m uvicorn app.main:app --port 8000
-cd frontend && npm run dev
+docker compose restart api
 ```
 
-The backend must be restarted after modifying its source files or changing `.env`. The current `--reload` configuration does not reliably replace the existing worker process in this environment, so restarting the server is necessary for changes to take effect.
+Uvicorn's `--reload` does not reliably replace the existing worker process in this project, so a restart is necessary for backend changes to take effect.
 
 ### Troubleshooting
 
 | Symptom | Cause |
 | --- | --- |
-| `node --test` cannot parse the `.ts` tests | The installed Node version is older than 22.18. Type stripping is enabled by default starting with Node 22.18.0 and 23.6.0. |
-| Every response comes from the deterministic provider | No provider API key is configured, or the required provider packages are missing. The packages are listed in `requirements.txt`. |
-| Backend changes do not appear | The existing worker process has not been replaced. Restart `dev.sh` and verify that the previous process has stopped. |
-| The frontend cannot connect to the backend | Vite binds to `[::1]`. Access the application through `http://localhost:5173` rather than `127.0.0.1:5173`. |
-| `httpx.InvalidURL: Invalid port: ':1]'` | `NO_PROXY` contains `[::1]`, which httpx incorrectly parses as a hostname and port. `dev.sh` removes the brackets. When running pytest manually, use `NO_PROXY=localhost,127.0.0.1`. |
-| Port 8000 remains occupied by a process not listed by `tasklist` | A child process may have inherited the listening handle. Identify and terminate the remaining Python processes using their start times. |
+| `Cannot connect to the Docker daemon` | Docker Desktop is not running. Start it and wait for the engine to report ready. |
+| `Bind for 0.0.0.0:8000 failed: port is already allocated` | Another process holds the port. Stop it, or change the published port in `compose.yaml`. |
+| Every response comes from the deterministic provider | No provider API key is configured. Confirm `.env` exists at the repository root. `http://localhost:8000/api/health` reports the active provider chain. |
+| Backend changes do not appear | The container is still running the previous code. Run `docker compose restart api`. |
+| A dependency was added to `requirements.txt` or `package.json` | The images carry the dependencies, so run `docker compose build` before starting the stack again. |
 | A test booking succeeds but no email is received | Mailgun's sandbox domain only delivers messages to authorized recipients. Leave `MAILGUN_API_KEY` empty to save email messages as `.eml` files in the local outbox. |
 
 ## Preview
@@ -223,6 +205,7 @@ The backend must be restarted after modifying its source files or changing `.env
 | Email | Mailgun through `urllib`, or `.eml` files in a local outbox |
 | Tests | pytest 8, `node --test` with type stripping |
 | Lint | oxlint 1.81 |
+| Runtime | Docker Compose, python:3.14-slim, node:24-slim |
 
 ## Architecture
 
@@ -298,7 +281,9 @@ shared/
   validation-cases.json
 assets/              Banner, provider logos and application screenshots
 .env.example         Template for optional API keys, copied to .env
-dev.sh               Starts the backend and frontend servers
+compose.yaml         The api and web services, their mounts and published ports
+backend/Dockerfile   Python 3.14 image carrying the backend dependencies
+frontend/Dockerfile  Node 24 image carrying the frontend dependencies
 ```
 
 ## Testing
@@ -306,8 +291,9 @@ dev.sh               Starts the backend and frontend servers
 The frontend and backend test suites can be run separately.
 
 ```bash
-cd frontend && npm run test:state && npm run typecheck
-cd backend  && NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 .venv/Scripts/python.exe -m pytest
+docker compose run --rm web npm run test:state
+docker compose run --rm web npm run typecheck
+docker compose run --rm api python -m pytest
 ```
 
 Both suites run offline using deterministic test cases. The current total is **267 passing tests**. The frontend uses Node's built-in test runner with TypeScript type stripping, so no additional test framework is required.
@@ -348,7 +334,7 @@ Six tests require access to an external provider and consume API quota. They are
 To run them separately:
 
 ```bash
-cd backend && .venv/Scripts/python.exe -m pytest -m live
+docker compose run --rm api python -m pytest -m live
 ```
 
 The Cohere API key used during development is a trial key with a rolling limit of 20 requests and a monthly limit of 1,000 requests. These tests should therefore be run selectively rather than repeatedly.
@@ -357,10 +343,9 @@ The Cohere API key used during development is a trial key with a rolling limit o
 
 The application currently supports the complete reservation flow using the deterministic provider, without requiring external API keys. This includes text-based conversations, reservation field extraction and correction, availability calculations, session recovery after page reloads, staff queue updates, rejection emails, and browser-based voice interaction.
 
-The following limitations remain:
+Speech is verified against the live providers. `/api/tts` returns ElevenLabs audio when a key is configured and Edge TTS audio when one is not, and uploading synthesized speech to `/api/stt` returns the sentence verbatim.
 
-- **ElevenLabs:** Integration has not been verified successfully. The development API key currently returns a `401` response, so speech functionality has only been tested through the fallback providers. Request formats were checked against the published OpenAPI specification.
-- **Edge TTS:** Connections are currently rejected with a `403` response during the WebSocket handshake. Consequently, `/api/tts` returns a `502` response and the frontend uses the browser's speech synthesis instead.
+The following limitations remain:
 - **Mailgun:** Authentication has been verified, but external email delivery has not been fully tested. The configured sandbox domain only delivers messages to authorized recipients. A verified domain is required to send emails to arbitrary customer addresses.
 - **Relative dates:** Date interpretation is not always reliable. For example, Command A+ may request clarification when interpreting "this Saturday" if the current day is Sunday, even when the 14-day calendar is included in the prompt. This behaviour is currently accepted.
 - **Unimplemented scripts:** `scripts/latency.py` and `scripts/seed.py` have not been implemented.

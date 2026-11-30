@@ -12,22 +12,32 @@ who owns the marketing site shared a Figma file that holds only the reservation 
 so the sections below it are this repo's own design.
 
 The design, including the places it deliberately departs from the original brief,
-is in `docs/superpowers/specs/2026-10-10-reservation-agent-design.md`. That file is
-not committed. Read it in the working tree, and update it when behaviour changes,
-because a spec that contradicts the code is worse than no spec.
+is in `docs/superpowers/specs/2026-10-10-reservation-agent-design.md`. Read it, and
+update it when behaviour changes, because a spec that contradicts the code is worse
+than no spec. The container setup is in
+`docs/superpowers/specs/2026-11-30-docker-dev-environment-design.md`.
 
 ## Running and testing
 
 ```bash
-./dev.sh                                              # API on 8000, app on 5173
+docker compose up                                     # API on 8000, app on 5173
 
-cd frontend && npm run test:state && npm run typecheck
-cd backend  && NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 .venv/Scripts/python.exe -m pytest
-cd backend  && .venv/Scripts/python.exe -m pytest -m live   # costs real quota
+docker compose run --rm web npm run test:state
+docker compose run --rm web npm run typecheck
+docker compose run --rm api python -m pytest
+docker compose run --rm api python -m pytest -m live  # costs real quota
 ```
 
-Use the venv at `backend/.venv`. Never install Python packages globally on this
-machine.
+Docker is the only supported way to run and test; `dev.sh` is gone. The images carry
+the dependencies and the source arrives by bind mount, so a source edit needs no
+rebuild, but a change to `requirements.txt` or `package.json` needs
+`docker compose build`. Never install Python packages globally on this machine. The
+api image keeps them in `/opt/venv`.
+
+The whole repo mounts at `/app` in both services, not each subdirectory, because both
+suites resolve `shared/validation-cases.json` from the repo root and `config.py`
+derives `REPO_ROOT` from its own path. Anonymous volumes shadow the host's Windows
+`backend/.venv` and `frontend/node_modules` so their binaries never enter Linux.
 
 ## The customer page
 
@@ -124,60 +134,71 @@ Verified against the live APIs, and each one cost a failed call to discover.
   "yes". `/api/chat` writes nothing, so both are now caught server side and replaced
   with a line about the card; the sentences are in `tests/test_confirmation_gate.py`
   verbatim. Treat an instruction in a prompt as a preference, not a guarantee.
-- Voice mode speaks every assistant reply, including the greeting on page load, so
-  reloads cost TTS calls once a working ElevenLabs key is in place. Text mode costs
-  nothing. Edge TTS is free and is what runs while the key is rejected.
+- Speech is decoupled from input mode: the host speaks every assistant reply in both
+  Text and Voice mode, including the greeting on page load, so reloads cost TTS calls.
+  Mute is the control that stops them. Edge TTS is free and is what runs when no
+  ElevenLabs key is configured.
 - ElevenLabs answers a voice id pasted into `ELEVENLABS_API_KEY` with 401
   `invalid_api_key`. Keys are long `sk_` strings; voice ids are 20 characters of mixed
   case such as `21m00Tcm4TlvDq8ikWAM`. `/api/speech/capabilities` still advertises the
   provider in that state because it can only see that a key exists, so both halves
   degrade at call time instead: synthesis to Edge TTS, and the recorder to browser
   recognition on the first 502 from `/api/stt`.
-- Edge TTS is an unofficial websocket and it stalls. Observed: the request was
+- Edge TTS is an unofficial websocket and it has stalled before: the request was
   accepted, no audio arrived, and the call ran out its timeout. That is why the
   browser's own speech synthesis sits behind it and why `/api/tts` answers 502 rather
-  than an empty 200.
+  than an empty 200. It succeeds now, verified with no ElevenLabs key configured:
+  200, `x-tts-provider: edge-tts`, `audio/mpeg`.
+- Both ElevenLabs paths are verified working with the key now in `.env`. `/api/tts`
+  answers 200 with `x-tts-provider: elevenlabs` and 33897 bytes of `audio/mpeg`, and
+  feeding that same audio back to `/api/stt` returns the sentence verbatim. A probe
+  upload of a pure tone answers 502 `stt_unavailable`, because Scribe returns 200 with
+  empty text and the endpoint maps empty to None. That 502 is not an auth failure.
 
 ## Environment traps
 
 - The Cohere key here is a trial key: a rolling window of 20 calls that replenishes,
   and 1000 calls a month. Do not run the live suite in a loop, and do not write a
   test that calls a provider when a deterministic one will do.
-- `tsc` needs a few hundred MB. This machine has exhausted its commit charge before,
-  at which point node processes die with "Zone Allocation failed" at around 130MB and
-  it looks like a project failure. Check free memory before blaming the build.
-- `uvicorn --reload` does not reload on this machine. It logs "Reloading..." and keeps
-  the old worker: reproduced with StatReload and with WatchFiles, with and without
+- `tsc` needs a few hundred MB. It now runs in the web container, but this machine has
+  exhausted its commit charge before, at which point host node processes die with
+  "Zone Allocation failed" at around 130MB and it looks like a project failure. Check
+  free memory before blaming the build.
+- `uvicorn --reload` does not reload here. It logs "Reloading..." and keeps the old
+  worker: reproduced with StatReload and with WatchFiles, with and without
   `--timeout-graceful-shutdown`, and with no client connected at all. A minute later
   the worker PID is unchanged and still answering with the code from before the edit,
-  so a fix looks like it did nothing. `dev.sh` runs without `--reload`; restart it
-  after a backend change and believe the process list rather than the log.
-- If port 8000 is held by a PID that `tasklist` says does not exist, the listening
-  handle was inherited by a surviving child; kill the python processes by start time.
-  `dev.sh` also takes the frontend down when the API dies, so a page that cannot reach
-  its backend fails loudly instead of quietly.
+  so a fix looks like it did nothing. The api container runs without `--reload`; run
+  `docker compose restart api` after a backend change and believe the process list
+  rather than the log.
+- A published port that is already allocated fails `docker compose up` before either
+  service starts. `docker compose ps` shows what is running, and `docker compose down`
+  clears a stack left over from an earlier run.
 - Never commit `.env`, `backend/reservations.db`, `backend/outbox/` or
   `backend/.venv/`. All four are gitignored; do not un-ignore them. `.env` and
   `.env.example` sit at the repo root, and the bare `load_dotenv()` in `config.py`
   walks up from `backend/app/` and takes the first match, so a stray `backend/.env`
-  would silently shadow the root one.
+  would silently shadow the root one. `.dockerignore` excludes `.env` too, so no image
+  layer can contain a key.
 - `NO_PROXY` on this machine includes `[::1]`, and httpx parses that as host `[` with
   port `:1]`. Anything constructing a client dies with
   `httpx.InvalidURL: Invalid port: ':1]'`, which looks like a code fault and is not one.
   Probed directly: the bracketed form fails, the bare `::1` is accepted and means the
-  same thing. `dev.sh` strips the brackets for its own processes. `pytest` uses
-  `TestClient`, which is httpx, so run it as
-  `NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 .venv/Scripts/python.exe -m pytest`.
+  same thing. The container environment does not inherit the host's list, so this no
+  longer reaches the app or pytest. It still bites an httpx client run on the host.
 - Mailgun is live in `.env`: the key, the sandbox domain and `EMAIL_FROM` are all
   filled, so `/api/health` reports `email_transport: mailgun` and a submission from the
-  dev server sends real email. The sandbox delivers only to its authorized recipients
+  running stack sends real email. The sandbox delivers only to its authorized recipients
   and refuses every other address, so a test booking to a made-up address produces a
-  successful reservation and no receipt. Before driving the UI with test data, start the
-  API with `MAILGUN_API_KEY=""`, `DATABASE_PATH` and `OUTBOX_DIR` pointed at a temp
-  directory. `load_dotenv()` does not override an existing empty variable, so this works
-  without touching `.env`. Check `/api/health` says `outbox` before the first submission.
-- Vite here listens on `[::1]:5173`. Use `http://localhost:5173`, not `127.0.0.1:5173`,
-  or a browser check fails to connect and looks like a broken page.
+  successful reservation and no receipt. Before driving the UI with test data, run a
+  second api container with
+  `-e MAILGUN_API_KEY= -e DATABASE_PATH=backend/.probe.db -e OUTBOX_DIR=backend/.probe-outbox -p 8001:8000`.
+  Compose `-e` overrides `env_file`, so this works without touching `.env`. Check
+  `/api/health` says `outbox` before the first submission, and delete the probe files
+  afterwards.
+- Vite binds `0.0.0.0` in the container and publishes 5173, so `localhost` and
+  `127.0.0.1` both reach it from the host. Its watcher polls, because a Windows bind
+  mount does not deliver inotify events into the container.
 
 ## Conventions
 
@@ -205,13 +226,3 @@ Verified against the live APIs, and each one cost a failed call to discover.
   list lives under `/v5`; the `/v3` path answers 404. A sandbox domain only delivers to
   its five authorized recipients, and only after each accepts the invitation, so a
   verified domain is what mails a real customer.
-- ElevenLabs itself is unverified end to end. The key currently in `.env` is rejected,
-  so every observation of the speech layer so far came from the Edge TTS and browser
-  recognition fallbacks. The request shapes were checked against the published OpenAPI
-  spec instead: both paths answer 401 rather than 404 or 405, `text` and `model_id` are
-  the TTS body fields, `model_id` is the only required STT form field, and `text` is a
-  required field of the STT response. So a valid key is the missing piece, not the
-  integration. What has been seen working in a browser: `/api/tts` audio decoded into a
-  5.2s buffer, the analyser reading real waveform from it, the avatar holding `speaking`
-  for the length of the clip, push to talk recording and uploading, and the downgrade to
-  browser recognition after a 502.
