@@ -1,0 +1,35 @@
+# Two services because there are two toolchains. Vite proxies /api to the api
+# service, so the browser still talks to one origin and there is no CORS
+# configuration to get wrong.
+#
+# The whole repo mounts at /app in both services, not each subdirectory, because
+# both test suites resolve shared/validation-cases.json from the repo root and
+# config.py derives REPO_ROOT from its own path. The anonymous volumes shadow the
+# host's Windows .venv and node_modules so their binaries never enter Linux.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    working_dir: /app/backend
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - .:/app
+      - /app/backend/.venv
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    working_dir: /app/frontend
+    volumes:
+      - .:/app
+      - /app/frontend/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api

@@ -1,0 +1,6 @@
+# Shell scripts and Dockerfiles break on a trailing carriage return, and
+# core.autocrlf=true would otherwise check them out as CRLF on Windows.
+Dockerfile text eol=lf
+*.sh text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf

@@ -25,11 +25,15 @@ export default defineConfig({
     },
   },
   server: {
-    // One origin in development, so there is no CORS configuration and no
-    // credentials mode to get wrong. The backend runs on 8000.
+    host: true,
+    // A Windows bind mount does not deliver inotify events into the container,
+    // so without polling a save never reaches the browser.
+    watch: { usePolling: true },
+    // One origin, so there is no CORS configuration and no credentials mode to
+    // get wrong. `api` is the compose service name.
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        target: 'http://api:8000',
         changeOrigin: true,
       },
     },
