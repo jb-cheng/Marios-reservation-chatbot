@@ -97,7 +97,7 @@ Voice functionality is accessible through the Voice tab or by opening the applic
 
 ### 3. Run the Application
 
-From the repository root, run:
+While Docker Desktop is running, from the repository root, run:
 
 ```bash
 docker compose up
@@ -121,6 +121,12 @@ docker compose restart api
 ```
 
 Uvicorn's `--reload` does not reliably replace the existing worker process in this project, so a restart is necessary for backend changes to take effect.
+
+### 4. Stopping the Application
+To stop the application, from the repository root, run:
+```bash
+docker compose down
+```
 
 ### Troubleshooting
 
