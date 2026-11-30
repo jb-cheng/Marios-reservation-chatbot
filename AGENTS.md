@@ -156,8 +156,11 @@ Verified against the live APIs, and each one cost a failed call to discover.
   handle was inherited by a surviving child; kill the python processes by start time.
   `dev.sh` also takes the frontend down when the API dies, so a page that cannot reach
   its backend fails loudly instead of quietly.
-- Never commit `backend/.env`, `backend/reservations.db`, `backend/outbox/` or
-  `backend/.venv/`. All four are gitignored; do not un-ignore them.
+- Never commit `.env`, `backend/reservations.db`, `backend/outbox/` or
+  `backend/.venv/`. All four are gitignored; do not un-ignore them. `.env` and
+  `.env.example` sit at the repo root, and the bare `load_dotenv()` in `config.py`
+  walks up from `backend/app/` and takes the first match, so a stray `backend/.env`
+  would silently shadow the root one.
 - `NO_PROXY` on this machine includes `[::1]`, and httpx parses that as host `[` with
   port `:1]`. Anything constructing a client dies with
   `httpx.InvalidURL: Invalid port: ':1]'`, which looks like a code fault and is not one.
@@ -165,7 +168,7 @@ Verified against the live APIs, and each one cost a failed call to discover.
   same thing. `dev.sh` strips the brackets for its own processes. `pytest` uses
   `TestClient`, which is httpx, so run it as
   `NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 .venv/Scripts/python.exe -m pytest`.
-- Mailgun is live in `backend/.env`: the key, the sandbox domain and `EMAIL_FROM` are all
+- Mailgun is live in `.env`: the key, the sandbox domain and `EMAIL_FROM` are all
   filled, so `/api/health` reports `email_transport: mailgun` and a submission from the
   dev server sends real email. The sandbox delivers only to its authorized recipients
   and refuses every other address, so a test booking to a made-up address produces a

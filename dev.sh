@@ -7,13 +7,19 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PY="$ROOT/backend/.venv/Scripts/python.exe"
+# A Windows venv puts the interpreter in Scripts/, a POSIX venv in bin/.
+if [ -f "$ROOT/backend/.venv/Scripts/python.exe" ]; then
+  PY="$ROOT/backend/.venv/Scripts/python.exe"
+else
+  PY="$ROOT/backend/.venv/bin/python"
+fi
 
 if [ ! -f "$PY" ]; then
   echo "backend/.venv is missing. Create it once:"
   echo "  cd backend"
   echo "  python -m venv .venv"
-  echo "  .venv/Scripts/python.exe -m pip install -r requirements.txt"
+  echo "  .venv/Scripts/python.exe -m pip install -r requirements.txt   # Windows"
+  echo "  .venv/bin/pip install -r requirements.txt                     # macOS and Linux"
   exit 1
 fi
 
@@ -23,9 +29,9 @@ if [ ! -d "$ROOT/frontend/node_modules" ]; then
   exit 1
 fi
 
-if [ ! -f "$ROOT/backend/.env" ]; then
-  echo "note: backend/.env does not exist, so the agent runs on the deterministic"
-  echo "      provider with no network calls. Copy backend/.env.example to backend/.env"
+if [ ! -f "$ROOT/.env" ]; then
+  echo "note: .env does not exist, so the agent runs on the deterministic"
+  echo "      provider with no network calls. Copy .env.example to .env"
   echo "      and add your keys to talk to Cohere and Groq."
 fi
 

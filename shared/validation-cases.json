@@ -52,17 +52,17 @@
     { "key": "party_size", "value": 4.5, "date": null, "valid": false, "note": "not an integer" },
     { "key": "party_size", "value": "4", "date": null, "valid": false, "note": "a numeric string is not a number" },
 
-    { "key": "email", "value": "jb@example.com", "date": null, "valid": true, "note": "ordinary address" },
+    { "key": "email", "value": "alan@example.com", "date": null, "valid": true, "note": "ordinary address" },
     { "key": "email", "value": "not an email", "date": null, "valid": false, "note": "prose, not an address" },
     { "key": "email", "value": "a@b", "date": null, "valid": false, "note": "no domain suffix" },
-    { "key": "email", "value": "jb@example.com ", "date": null, "valid": true, "note": "trailing space is trimmed by coercion" },
+    { "key": "email", "value": "alan@example.com ", "date": null, "valid": true, "note": "trailing space is trimmed by coercion" },
 
     { "key": "phone", "value": "4169999999", "date": null, "valid": true, "note": "ten digits" },
     { "key": "phone", "value": "+1 (416) 999-9999", "date": null, "valid": true, "note": "coerced to eleven digits" },
     { "key": "phone", "value": "416-999", "date": null, "valid": false, "note": "too short once stripped" },
     { "key": "phone", "value": "call me soon", "date": null, "valid": false, "note": "no digits at all" },
 
-    { "key": "name", "value": "Cheng", "date": null, "valid": true, "note": "ordinary name" },
+    { "key": "name", "value": "Randy", "date": null, "valid": true, "note": "ordinary name" },
     { "key": "name", "value": "  jean   ben  ", "date": null, "valid": true, "note": "coerced to single spaces" },
     { "key": "name", "value": "", "date": null, "valid": false, "note": "empty" },
     { "key": "name", "value": "   ", "date": null, "valid": false, "note": "whitespace only" },

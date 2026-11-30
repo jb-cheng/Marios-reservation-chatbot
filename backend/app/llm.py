@@ -120,9 +120,9 @@ class ChatProvider(Protocol):
 def provider_chain(settings: Settings) -> list[ChatProvider]:
     """Providers in fallback order, skipping any whose package is not installed.
 
-    The brief's order is Cohere, then Groq, then Gemini. `LLM_PROVIDER` promotes
-    one of them to the front rather than replacing the chain, so a misconfigured
-    primary degrades to the backup instead of failing the turn.
+    Cohere first, then Groq. `LLM_PROVIDER` promotes one of them to the front
+    rather than replacing the chain, so a misconfigured primary degrades to the
+    backup instead of failing the turn.
     """
     preferred = settings.llm_provider
     chain: list[ChatProvider] = []
@@ -133,7 +133,6 @@ def provider_chain(settings: Settings) -> list[ChatProvider]:
     builders: list[tuple[str, Any]] = [
         ("cohere", _build_cohere),
         ("groq", _build_groq),
-        ("gemini", _build_gemini),
     ]
 
     ordered = [entry for entry in builders if entry[0] == preferred]
@@ -173,17 +172,6 @@ def _build_groq(settings: Settings) -> ChatProvider | None:
         logger.warning("groq provider unavailable: %s", error)
         return None
     return GroqProvider(settings)
-
-
-def _build_gemini(settings: Settings) -> ChatProvider | None:
-    if not settings.gemini_api_key:
-        return None
-    try:
-        from .providers.gemini_provider import GeminiProvider
-    except ImportError as error:
-        logger.warning("gemini provider unavailable: %s", error)
-        return None
-    return GeminiProvider(settings)
 
 
 def noop_output(state: SlotValues | None) -> AgentOutput:

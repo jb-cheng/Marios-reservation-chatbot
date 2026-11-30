@@ -169,10 +169,8 @@ class Settings:
     llm_provider: str
     cohere_api_key: str | None
     groq_api_key: str | None
-    gemini_api_key: str | None
     cohere_model: str | None
     groq_model: str | None
-    gemini_model: str | None
     llm_timeout_ms: int
     guardrails_enabled: bool
     guardrails_model: str
@@ -228,10 +226,8 @@ def load_settings() -> Settings:
         llm_provider=os.getenv("LLM_PROVIDER", "fake").strip().lower(),
         cohere_api_key=_secret("COHERE_API_KEY"),
         groq_api_key=_secret("GROQ_API_KEY"),
-        gemini_api_key=_secret("GEMINI_API_KEY"),
         cohere_model=_secret("COHERE_MODEL"),
         groq_model=_secret("GROQ_MODEL"),
-        gemini_model=_secret("GEMINI_MODEL"),
         # Measured against Command A+ on 2026-10-11: four structured turns took
         # 1.86s, 2.38s, 3.05s and 6.11s, the slowest being the one carrying an
         # availability block. The brief's 3 second threshold was written before

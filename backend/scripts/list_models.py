@@ -1,7 +1,7 @@
 """Print the model IDs your account can actually deploy.
 
 Exists because a wrong model ID is a 404 at demo time, and the only trustworthy
-answer is the one the account gives. Reads the key from backend/.env through the
+answer is the one the account gives. Reads the key from the root .env through the
 normal settings path, so it never appears in an argument list or a log.
 
     .venv/Scripts/python.exe scripts/list_models.py
@@ -26,7 +26,7 @@ def main() -> int:
     settings = load_settings()
 
     if not settings.cohere_api_key:
-        print("COHERE_API_KEY is empty. Put it in backend/.env first.")
+        print("COHERE_API_KEY is empty. Put it in .env at the repo root first.")
         return 1
 
     request = urllib.request.Request(
